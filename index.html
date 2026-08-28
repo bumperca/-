@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>공속 최소치 계산기</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #111827;
+      --good: #065f46;
+      --warn: #92400e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 20px 14px 40px;
+    }
+
+    h1 {
+      font-size: 24px;
+      margin: 8px 0 6px;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      font-size: 16px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #9ca3af;
+    }
+
+    .hint {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .result {
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .result strong {
+      font-size: 19px;
+    }
+
+    .ok {
+      color: var(--good);
+      font-weight: 700;
+    }
+
+    .bad {
+      color: var(--warn);
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    .small {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <h1>공속 최소치 계산기</h1>
+    <div class="sub">
+      각 공속 출처가 줄여주는 공격시간을 따로 계산한 뒤 합산하는 방식입니다.
+      서버 없이 브라우저에서 바로 계산됩니다. 빛과 공명의 합은 최대 20개로 고정됩니다.
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="baseTime">기본 공격주기 (초)</label>
+          <input id="baseTime" type="number" step="0.001" value="2.7">
+        </div>
+
+        <div>
+          <label for="selfBuff">속성 기본 공속 버프 (%)</label>
+          <input id="selfBuff" type="number" step="0.1" value="38.5">
+        </div>
+
+        <div>
+          <label for="lightBase">빛 기본 공속 (%)</label>
+          <input id="lightBase" type="number" step="0.1" value="6">
+        </div>
+
+        <div>
+          <label for="lightEnh">빛 강화계수 (%)</label>
+          <input id="lightEnh" type="number" step="0.1" value="10">
+        </div>
+
+        <div>
+          <label for="resBase">공명 기본 공속 (%)</label>
+          <input id="resBase" type="number" step="0.1" value="4">
+        </div>
+
+        <div>
+          <label for="resEnh">공명 강화계수 (%)</label>
+          <input id="resEnh" type="number" step="0.1" value="14.8">
+        </div>
+
+        <div>
+          <label for="target">목표 공격주기 (초)</label>
+          <input id="target" type="number" step="0.001" value="0.01">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <button onclick="calculate()">최소 조합 계산</button>
+    </div>
+
+    <div class="card">
+      <div id="summary" class="result">값을 입력하고 계산 버튼을 눌러주세요.</div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800; margin-bottom:6px;">상위 조합</div>
+      <div id="tableWrap" class="small">계산 후 표시됩니다.</div>
+    </div>
+
+    <div class="card small">
+      계산식:
+      <br>
+      감소시간 = 기본공격주기 − 기본공격주기 ÷ (1 + 공속%)
+      <br><br>
+      빛 전체 공속 = (빛 기본 + 빛 강화) × 빛 개수
+      <br>
+      공명 전체 공속 = (공명 기본 + 공명 강화) × 공명 개수
+      <br><br>
+      최종 공격주기 = 기본공격주기 − 포식 감소시간 − 빛 감소시간 − 공명 감소시간
+    </div>
+  </div>
+
+<script>
+function reductionTime(base, percent) {
+  if (percent <= 0) return 0;
+  return base - (base / (1 + percent / 100));
+}
+
+function attackTime(base, selfBuff, lightPct, lightCount, resPct, resCount) {
+  const selfRed = reductionTime(base, selfBuff);
+  const lightRed = reductionTime(base, lightPct * lightCount);
+  const resRed = reductionTime(base, resPct * resCount);
+
+  return base - selfRed - lightRed - resRed;
+}
+
+function fmt(v, digits = 4) {
+  return Number(v).toFixed(digits);
+}
+
+function calculate() {
+  const base = parseFloat(document.getElementById("baseTime").value);
+  const selfBuff = parseFloat(document.getElementById("selfBuff").value);
+  const lightBase = parseFloat(document.getElementById("lightBase").value);
+  const lightEnh = parseFloat(document.getElementById("lightEnh").value);
+  const resBase = parseFloat(document.getElementById("resBase").value);
+  const resEnh = parseFloat(document.getElementById("resEnh").value);
+  const target = parseFloat(document.getElementById("target").value);
+  const MAX_TOTAL = 20;
+
+  const values = [base, selfBuff, lightBase, lightEnh, resBase, resEnh, target];
+  if (values.some(v => Number.isNaN(v))) {
+    document.getElementById("summary").innerHTML = '<span class="bad">입력값을 확인해주세요.</span>';
+    return;
+  }
+
+  const lightPct = lightBase + lightEnh;
+  const resPct = resBase + resEnh;
+
+  const results = [];
+
+  for (let l = 0; l <= MAX_TOTAL; l++) {
+    for (let r = 0; r <= MAX_TOTAL - l; r++) {
+      const t = attackTime(base, selfBuff, lightPct, l, resPct, r);
+
+      results.push({
+        light: l,
+        res: r,
+        total: l + r,
+        time: t
+      });
+    }
+  }
+
+  const valid = results.filter(x => x.time <= target);
+
+  valid.sort((a, b) => {
+    if (a.total !== b.total) return a.total - b.total;
+    if (a.time !== b.time) return a.time - b.time;
+    if (a.light !== b.light) return a.light - b.light;
+    return a.res - b.res;
+  });
+
+  const selfOnly = attackTime(base, selfBuff, lightPct, 0, resPct, 0);
+
+  if (valid.length === 0) {
+    document.getElementById("summary").innerHTML =
+      `<div>속성 기본 공속 버프만 적용: <strong>${fmt(selfOnly, 3)}초</strong></div>
+       <div class="bad">빛+공명 합계 20개 범위 안에서는 목표 ${target}초 이하 조합이 없습니다.</div>`;
+  } else {
+    const best = valid[0];
+
+    document.getElementById("summary").innerHTML =
+      `<div>속성 기본 공속 버프만 적용: <strong>${fmt(selfOnly, 3)}초</strong></div>
+       <div>빛 1개당 적용 공속: <strong>${fmt(lightPct, 1)}%</strong></div>
+       <div>공명 1개당 적용 공속: <strong>${fmt(resPct, 1)}%</strong></div>
+       <hr style="border:0;border-top:1px solid #e5e7eb;margin:12px 0;">
+       <div class="ok">최소 총 개수 기준</div>
+       <div><strong>빛 ${best.light}개 + 공명 ${best.res}개</strong></div>
+       <div>최종 공격주기: <strong>${fmt(best.time, 4)}초</strong></div>
+       <div>총 지원 개수: <strong>${best.total}개</strong> / 최대 20개</div>`;
+  }
+
+  const rows = results
+    .sort((a,b) => {
+      const aValid = a.time <= target ? 0 : 1;
+      const bValid = b.time <= target ? 0 : 1;
+      if (aValid !== bValid) return aValid - bValid;
+      if (a.total !== b.total) return a.total - b.total;
+      return a.time - b.time;
+    })
+    .slice(0, 15);
+
+  let html = `
+    <table>
+      <thead>
+        <tr>
+          <th>조합</th>
+          <th>총 개수</th>
+          <th>공격주기</th>
+          <th>목표</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  for (const row of rows) {
+    html += `
+      <tr>
+        <td>빛 ${row.light} / 공명 ${row.res}</td>
+        <td>${row.total}</td>
+        <td>${fmt(row.time, 4)}초</td>
+        <td>${row.time <= target ? "달성" : "-"}</td>
+      </tr>
+    `;
+  }
+
+  html += `</tbody></table>`;
+  document.getElementById("tableWrap").innerHTML = html;
+}
+
+calculate();
+</script>
+</body>
+</html>
